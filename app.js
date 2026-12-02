@@ -1,11 +1,30 @@
 'use strict';
 (() => {
+  const VERSION = 'v4';
   const $ = id => document.getElementById(id);
+
+  // Show any error on screen (red bar at the top), so problems are visible on a phone too.
+  function showError(text) {
+    let bar = document.getElementById('errBar');
+    if (!bar) {
+      bar = document.createElement('div');
+      bar.id = 'errBar';
+      bar.className = 'errbar';
+      bar.onclick = () => bar.remove();
+      document.body.prepend(bar);
+    }
+    bar.textContent = `⚠️ ${text}  (tap to hide)`;
+    try { log(`ERROR: ${text}`, 'bad'); } catch {}
+  }
+  window.addEventListener('error', e => showError(`${e.message} @ ${(e.filename || '').split('/').pop()}:${e.lineno}`));
+  window.addEventListener('unhandledrejection', e => showError(`${e.reason?.name || 'Error'}: ${e.reason?.message || e.reason}`));
   const sleep = ms => new Promise(r => setTimeout(r, ms));
 
   // ================= Protocol (BJ_LED / MohuanLED — confirmed on this strip) =================
   // Service 0xEEA0, write characteristic 0xEE01 (write without response).
-  const SERVICES = [0xeea0, 0xee00, 0xffe0, 0xfff0, 0xffd5];
+  // Full UUID strings (some browsers, e.g. Bluefy, don't accept short numbers).
+  const uuid16 = n => `0000${n.toString(16).padStart(4, '0')}-0000-1000-8000-00805f9b34fb`;
+  const SERVICES = [0xeea0, 0xee00, 0xffe0, 0xfff0, 0xffd5].map(uuid16);
   const CHAR_PREF = ['ee01', 'ee02', 'ffe1', 'fff3', 'ffd9'];
   const CMD = {
     on:     [0x69, 0x96, 0x02, 0x01, 0x01],
@@ -169,21 +188,27 @@
     throw new Error('no writable characteristic found');
   }
 
+  const hooked = new WeakSet(); // (don't add properties to the device object: some browsers freeze it)
   function hookDevice(d) {
-    if (d.__hooked) return;
-    d.__hooked = true;
+    if (hooked.has(d)) return;
+    hooked.add(d);
     d.addEventListener('gattserverdisconnected', onDisconnected);
   }
 
   async function pickDevice() {
-    if (!navigator.bluetooth) return;
+    log('Connect tapped');
+    if (!navigator.bluetooth) {
+      showError('This browser has no Bluetooth. On iPhone, open this page in the Bluefy app.');
+      return;
+    }
     userDisconnect = false;
     clearTimeout(reconnectTimer); reconnectTimer = null;
     setConn('picking');
     try {
       device = await navigator.bluetooth.requestDevice({ filters: [{ namePrefix: 'BJ_' }], optionalServices: SERVICES });
     } catch (e) {
-      log(`Picker closed: ${e.message}`, 'warn');
+      log(`Picker closed: ${e.name}: ${e.message}`, 'warn');
+      if (!/cancel/i.test(e.message)) showError(`Couldn’t open the device list: ${e.name}: ${e.message}`);
       setConn(device && !userDisconnect && attempts ? 'reconnecting' : 'off');
       return;
     }
@@ -757,7 +782,12 @@
   render();
   requestAnimationFrame(drawWheel);
 
-  log(`Glow started · ${navigator.userAgent.match(/(Chrome|Bluefy|Safari)\/[\d.]+/)?.[0] || 'browser'}`);
-  if (!navigator.bluetooth) { setConn('unsupported'); log('Web Bluetooth not available in this browser', 'bad'); }
-  else { setConn('off'); tryRemembered(); }
+  log(`Glow ${VERSION} started · ${navigator.userAgent}`);
+  // Some browsers (e.g. Bluefy) add Bluetooth a moment after the page loads, so wait up to 3 s.
+  (async () => {
+    for (let i = 0; i < 30 && !navigator.bluetooth; i++) await sleep(100);
+    log(`Bluetooth available: ${!!navigator.bluetooth}`);
+    if (!navigator.bluetooth) setConn('unsupported');
+    else { setConn('off'); tryRemembered(); }
+  })();
 })();
