@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0c10">
+<title>Glow – LED strip</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="brand"><span class="dot"></span>Glow</div>
+    <button id="connChip" class="chip off">Not connected</button>
+  </header>
+
+  <!-- Shown until the strip is connected -->
+  <div id="connectCard" class="card connect">
+    <div>
+      <b id="connTitle">Connect your strip</b>
+      <span id="connSub">Plug it in, close the MohuanLED phone app, then tap Connect.</span>
+    </div>
+    <button id="btnConnect" class="btn primary">Connect</button>
+  </div>
+
+  <!-- Now playing -->
+  <section class="card hero">
+    <div class="orb" id="orb"></div>
+    <div class="hero-text">
+      <div class="hero-label" id="heroMode">Colour</div>
+      <div class="hero-title" id="heroTitle">Purple</div>
+      <div class="hero-sub" id="heroSub">Brightness 100%</div>
+    </div>
+    <button id="btnPower" class="power on" aria-label="Turn on or off">⏻</button>
+  </section>
+
+  <nav class="tabs">
+    <button data-tab="color" class="active">Colour</button>
+    <button data-tab="effects">Effects</button>
+    <button data-tab="shows">Shows</button>
+    <button data-tab="screen">Screen</button>
+  </nav>
+
+  <!-- COLOUR -->
+  <section class="tab" id="tab-color">
+    <div class="card">
+      <div class="wheel-wrap" id="wheelWrap">
+        <canvas id="wheel"></canvas>
+        <div class="thumb" id="thumb"></div>
+      </div>
+      <div class="slider-row">
+        <span class="ico">☀︎</span>
+        <input type="range" id="bri" min="1" max="100" aria-label="Brightness">
+        <span id="briVal">100%</span>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Presets</h3>
+      <div class="swatches" id="presets"></div>
+      <h3 class="mt">Favourites <button class="mini" id="btnFav">+ Save current colour</button></h3>
+      <div class="swatches" id="favs"></div>
+    </div>
+  </section>
+
+  <!-- EFFECTS (run inside the strip) -->
+  <section class="tab" id="tab-effects" hidden>
+    <div class="card">
+      <div class="slider-row">
+        <span>Slow</span>
+        <input type="range" id="fxSpeed" min="1" max="10" aria-label="Effect speed">
+        <span>Fast</span>
+      </div>
+      <p class="hint">These run inside the strip itself, so they keep going even after you close this page. The brightness slider doesn’t affect them.</p>
+    </div>
+    <div class="grid" id="fxGrid"></div>
+  </section>
+
+  <!-- SHOWS (run from this page) -->
+  <section class="tab" id="tab-shows" hidden>
+    <div class="card">
+      <h3>Ready-made shows</h3>
+      <div class="grid" id="showGrid"></div>
+      <p class="hint">Shows run from this page, so keep it open. The brightness slider works with them. Tap a playing show again to stop it.</p>
+    </div>
+    <div class="card">
+      <h3>My shows</h3>
+      <div class="grid" id="myShowGrid"></div>
+      <p class="hint" id="myShowsEmpty">Nothing here yet. Make your own below 👇</p>
+    </div>
+    <div class="card builder">
+      <h3>Create a show</h3>
+      <input type="text" id="bName" placeholder="Name it, e.g. Chill vibes" maxlength="30">
+      <label class="lbl">Colours <small>(tap a colour to remove it)</small></label>
+      <div class="chips" id="bColors"></div>
+      <label class="lbl">How it changes</label>
+      <div class="seg" id="bMode">
+        <button data-mode="fade">Smooth fade</button>
+        <button data-mode="jump">Jump</button>
+        <button data-mode="strobe">Flash</button>
+        <button data-mode="breathe">Breathe</button>
+      </div>
+      <label class="lbl">Speed <small id="bSpeedVal"></small></label>
+      <div class="slider-row">
+        <span>Slow</span>
+        <input type="range" id="bSpeed" min="0" max="100" aria-label="Show speed">
+        <span>Fast</span>
+      </div>
+      <div class="row2">
+        <button class="btn" id="bPreview">▶ Try it</button>
+        <button class="btn primary" id="bSave">Save show</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- SCREEN SYNC (next step) -->
+  <section class="tab" id="tab-screen" hidden>
+    <div class="card" id="syncCard">
+      <div class="sync-head">
+        <div class="sync-prev">
+          <canvas id="syncCanvas" width="64" height="36"></canvas>
+          <div class="region-box" id="regionBox"></div>
+        </div>
+        <div class="sync-info">
+          <b id="syncTitle">Screen sync</b>
+          <span id="syncSub">The strip follows the colours on your screen.</span>
+        </div>
+      </div>
+      <button class="btn primary wide" id="btnSync">▶&nbsp; Start screen sync</button>
+      <p class="hint" id="syncHint">Chrome will ask what to share. Pick <b>Entire screen</b>, click the screen, then <b>Share</b>.</p>
+      <div class="msg" id="syncMsg"></div>
+    </div>
+    <div class="card" id="syncSettings">
+      <label class="lbl first">Colour style</label>
+      <div class="seg seg2" id="syMode">
+        <button data-v="vivid">Vivid</button>
+        <button data-v="average">Plain average</button>
+      </div>
+      <label class="lbl">Look at</label>
+      <div class="seg seg3" id="syRegion">
+        <button data-v="whole">Whole screen</button>
+        <button data-v="edges">Edges</button>
+        <button data-v="center">Centre</button>
+      </div>
+      <label class="lbl">When the screen is dark</label>
+      <div class="seg seg2" id="syDark">
+        <button data-v="off">Go dark</button>
+        <button data-v="dim">Keep a dim glow</button>
+      </div>
+      <label class="lbl">Smoothing <small id="vSmooth"></small></label>
+      <div class="slider-row"><span>Snappy</span><input type="range" id="sySmooth" min="0" max="95"><span>Smooth</span></div>
+      <label class="lbl">Colour boost <small id="vSat"></small></label>
+      <div class="slider-row"><span>Natural</span><input type="range" id="sySat" min="0" max="100"><span>Punchy</span></div>
+      <label class="lbl">Updates per second <small id="vRate"></small></label>
+      <div class="slider-row"><span>5</span><input type="range" id="syRate" min="5" max="25"><span>25</span></div>
+      <p class="hint">For brightness, use the slider on the Colour tab. Sync keeps running while this tab is in the background.</p>
+    </div>
+    <div class="card center" id="syncUnsupported" hidden>
+      <div class="big-emoji">🖥️</div>
+      <h3 class="center-h">Screen sync needs a computer</h3>
+      <p class="hint">Open this app in Google Chrome on your computer to use screen sync.</p>
+    </div>
+  </section>
+
+  <details class="card debug">
+    <summary>Debug log</summary>
+    <pre id="log"></pre>
+    <div class="row2">
+      <button class="btn" id="btnCopyLog">Copy log</button>
+      <button class="btn" id="btnForget">Disconnect &amp; forget strip</button>
+    </div>
+  </details>
+</div>
+<script src="app.js"></script>
+</body>
+</html>

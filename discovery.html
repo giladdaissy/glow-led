@@ -1,0 +1,551 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LED Strip – Connect</title>
+<style>
+  :root {
+    --bg: #0c0d12; --panel: #15171f; --panel2: #1c1f29; --line: #262a36;
+    --text: #f2f3f7; --muted: #9097a8; --accent: #7c6cff; --accent2: #ff5ea8;
+    --ok: #35d39a; --bad: #ff6b6b; --warn: #f7b955;
+    --glow: #7c6cff;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font: 16px/1.5 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased; }
+  body { min-height: 100vh; background:
+    radial-gradient(900px 500px at 50% -10%, color-mix(in srgb, var(--glow) 22%, transparent), transparent 70%), var(--bg);
+    transition: background .6s; }
+  .app { max-width: 520px; margin: 0 auto; padding: 28px 18px 60px; }
+
+  .topbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 22px; }
+  .brand { font-weight: 700; letter-spacing: -.01em; display: flex; gap: 8px; align-items: center; }
+  .brand i { width: 10px; height: 10px; border-radius: 50%; background: linear-gradient(135deg, var(--accent), var(--accent2)); display: inline-block; }
+  .chip { font-size: 13px; padding: 5px 11px; border-radius: 999px; background: var(--panel2); color: var(--muted); display: flex; gap: 7px; align-items: center; }
+  .chip::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--muted); }
+  .chip.on { color: var(--ok); } .chip.on::before { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+  .chip.busy { color: var(--warn); } .chip.busy::before { background: var(--warn); }
+
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 22px; padding: 26px 22px; }
+  h1 { font-size: 24px; line-height: 1.25; margin: 0 0 6px; letter-spacing: -.02em; }
+  .sub { color: var(--muted); margin: 0 0 22px; }
+
+  .strip { height: 14px; border-radius: 99px; margin: 0 0 24px;
+    background: linear-gradient(90deg, #ff4d4d, #ffb84d, #f7ff4d, #4dff88, #4dc3ff, #7c6cff, #ff5ea8);
+    box-shadow: 0 0 28px rgba(124,108,255,.45); }
+  .strip.live { background: var(--glow); box-shadow: 0 0 40px var(--glow), 0 0 90px color-mix(in srgb, var(--glow) 50%, transparent); transition: background .3s, box-shadow .3s; }
+
+  .steps { list-style: none; padding: 0; margin: 0 0 24px; display: grid; gap: 12px; }
+  .steps li { display: flex; gap: 14px; align-items: flex-start; background: var(--panel2); border-radius: 14px; padding: 13px 14px; }
+  .steps .n { flex: none; width: 26px; height: 26px; border-radius: 50%; background: #2b2f3d; color: var(--text);
+    font-size: 13px; font-weight: 700; display: grid; place-items: center; }
+  .steps b { display: block; }
+  .steps span { color: var(--muted); font-size: 14px; }
+
+  button { font: inherit; cursor: pointer; border: none; color: var(--text); }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  .big { width: 100%; padding: 16px; border-radius: 16px; font-size: 17px; font-weight: 700;
+    background: linear-gradient(135deg, var(--accent), var(--accent2)); box-shadow: 0 8px 28px rgba(124,108,255,.35); transition: transform .1s; }
+  .big:active { transform: scale(.98); }
+  .link { background: none; color: var(--muted); font-size: 14px; padding: 10px 0 0; text-decoration: underline; text-underline-offset: 3px; width: 100%; }
+  .link:hover { color: var(--text); }
+  .note { text-align: center; color: var(--muted); font-size: 14px; margin: 12px 0 0; }
+
+  .msg { display: none; margin-top: 16px; padding: 13px 15px; border-radius: 14px; font-size: 14.5px; }
+  .msg.show { display: block; }
+  .msg.bad { background: rgba(255,107,107,.1); border: 1px solid rgba(255,107,107,.35); color: #ffd6d6; }
+  .msg.warn { background: rgba(247,185,85,.1); border: 1px solid rgba(247,185,85,.35); color: #ffe6bf; }
+  .msg.ok { background: rgba(53,211,154,.1); border: 1px solid rgba(53,211,154,.35); color: #c9f5e4; }
+  .msg code { background: rgba(255,255,255,.08); padding: 1px 6px; border-radius: 6px; }
+
+  .spinner { width: 46px; height: 46px; border-radius: 50%; margin: 10px auto 18px;
+    border: 4px solid #2b2f3d; border-top-color: var(--accent); animation: spin 1s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .center { text-align: center; }
+
+  .power { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px; }
+  .power button { padding: 14px; border-radius: 14px; background: var(--panel2); font-weight: 600; border: 1px solid var(--line); }
+  .power button:hover { border-color: #3a3f50; }
+  .label { font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; margin: 0 0 10px; font-weight: 600; }
+  .swatches { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 22px; }
+  .sw { aspect-ratio: 1; border-radius: 18px; position: relative; box-shadow: inset 0 0 0 1px rgba(255,255,255,.08); transition: transform .1s; }
+  .sw:active { transform: scale(.94); }
+  .sw span { position: absolute; bottom: -22px; left: 0; right: 0; font-size: 13px; color: var(--muted); }
+  .sw.sel { box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--text); }
+
+  .ask { background: var(--panel2); border-radius: 16px; padding: 16px; margin-top: 30px; }
+  .ask p { margin: 0 0 12px; font-weight: 600; }
+  .ask .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .ask button { padding: 12px; border-radius: 12px; background: #2b2f3d; font-weight: 600; }
+  .ask button.yes:hover { background: rgba(53,211,154,.2); } .ask button.no:hover { background: rgba(255,107,107,.2); }
+  .fix { display: none; margin-top: 12px; }
+  .fix.show { display: grid; gap: 8px; }
+  .fix button { padding: 12px; border-radius: 12px; background: #2b2f3d; text-align: left; }
+  .fix button small { display: block; color: var(--muted); font-weight: 400; }
+
+  .wizgo { background: linear-gradient(135deg, var(--accent), var(--accent2)) !important; font-weight: 700; }
+  .wz-swatch { width: 120px; height: 120px; border-radius: 30px; margin: 8px auto 20px; transition: background .3s, box-shadow .3s; }
+  .wz-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 8px; }
+  .wz-row button { padding: 18px; border-radius: 16px; font-size: 18px; font-weight: 700; }
+  .wz-yes { background: rgba(53,211,154,.18); border: 1px solid rgba(53,211,154,.5) !important; }
+  .wz-no { background: rgba(255,107,107,.14); border: 1px solid rgba(255,107,107,.45) !important; }
+  .copy { width: 100%; margin-top: 16px; padding: 14px; border-radius: 14px; background: var(--panel2); border: 1px solid var(--line); font-weight: 600; }
+
+  details.tech { margin-top: 18px; background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 4px 18px; }
+  details.tech summary { cursor: pointer; padding: 12px 0; color: var(--muted); font-size: 14px; }
+  details.tech .field { margin: 6px 0 14px; }
+  details.tech label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+  details.tech select, details.tech input[type=text] { width: 100%; font: 13px ui-monospace, Menlo, monospace; padding: 10px; border-radius: 10px;
+    border: 1px solid var(--line); background: #0f1117; color: var(--text); }
+  details.tech .inline { display: flex; gap: 8px; }
+  details.tech .inline button { padding: 0 14px; border-radius: 10px; background: #2b2f3d; font-size: 14px; white-space: nowrap; }
+  details.tech .check { display: flex; gap: 8px; align-items: center; font-size: 13px; color: var(--muted); margin: 0 0 14px; }
+  pre#log { margin: 0 0 16px; background: #0a0b0f; border: 1px solid var(--line); border-radius: 12px; padding: 12px;
+    height: 280px; overflow: auto; font: 12px/1.5 ui-monospace, Menlo, monospace; white-space: pre-wrap; word-break: break-all; }
+  .l-ok { color: var(--ok); } .l-bad { color: var(--bad); } .l-warn { color: var(--warn); } .l-dim { color: var(--muted); }
+  .l-tx { color: #a9b6ff; } .l-rx { color: #e3a8ff; } .l-user { color: #fff; font-weight: 700; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="topbar">
+    <div class="brand"><i></i> LED Strip</div>
+    <div id="chip" class="chip">Not connected</div>
+  </div>
+
+  <!-- SCREEN 1: before connecting -->
+  <section id="viewSetup" class="panel">
+    <div class="strip"></div>
+    <h1>Connect your LED strip</h1>
+    <p class="sub">Three quick checks, then one click.</p>
+    <ol class="steps">
+      <li><div class="n">1</div><div><b>Plug in the strip</b><span>Check it lights up with the little remote.</span></div></li>
+      <li><div class="n">2</div><div><b>Close the MohuanLED app on your phone</b><span>Or turn off your phone’s Bluetooth. The strip only talks to one device at a time.</span></div></li>
+      <li><div class="n">3</div><div><b>Use Google Chrome</b><span>Not Safari, and not the preview window inside the Claude app.</span></div></li>
+    </ol>
+    <button id="btnConnect" class="big">Find my strip</button>
+    <p class="note">A small window opens at the top of Chrome.<br>Click <b>BJ_LED</b> in the list, then click <b>Pair</b>.</p>
+    <button id="btnConnectAll" class="link">Not in the list? Show all Bluetooth devices</button>
+    <div id="setupMsg" class="msg"></div>
+  </section>
+
+  <!-- SCREEN 2: connecting -->
+  <section id="viewBusy" class="panel center" hidden>
+    <div class="spinner"></div>
+    <h1 id="busyTitle">Waiting for you to pick the strip…</h1>
+    <p class="sub" id="busySub">Choose <b>BJ_LED</b> in the Chrome pop-up, then click <b>Pair</b>.</p>
+    <div id="busyMsg" class="msg warn"></div>
+  </section>
+
+  <!-- SCREEN 3: connected -->
+  <section id="viewConnected" class="panel" hidden>
+    <div class="strip live" id="liveStrip"></div>
+    <h1>Connected 🎉</h1>
+    <p class="sub">Connected to <b id="devName">your strip</b>. Tap a colour, then watch your strip.</p>
+
+    <div class="power">
+      <button data-cmd="on">⏻&nbsp; Turn on</button>
+      <button data-cmd="off">Turn off</button>
+    </div>
+
+    <p class="label">Colours</p>
+    <div class="swatches">
+      <button class="sw" data-cmd="red"   style="background:#ff3b3b"><span>Red</span></button>
+      <button class="sw" data-cmd="green" style="background:#2fdc6b"><span>Green</span></button>
+      <button class="sw" data-cmd="blue"  style="background:#3b6bff"><span>Blue</span></button>
+      <button class="sw" data-cmd="white" style="background:#f4f4f4"><span>White</span></button>
+    </div>
+
+    <div class="ask">
+      <p>Did your strip change colour?</p>
+      <div class="row">
+        <button class="yes" id="btnYes">Yes, it works!</button>
+        <button class="no" id="btnNo">No, nothing happened</button>
+      </div>
+      <div class="fix" id="fixBox">
+        <button id="btnWizard2" class="wizgo">▶&nbsp; Run the automatic test<small>Tries each way of talking to the strip. You just answer yes or no.</small></button>
+      </div>
+      <div id="askMsg" class="msg"></div>
+    </div>
+
+    <button class="copy" id="btnWizard">▶&nbsp; Run the automatic test</button>
+    <button class="copy" id="btnCopy">📋&nbsp; Copy report for Claude</button>
+    <button class="link" id="btnDisconnect">Disconnect</button>
+  </section>
+
+  <!-- SCREEN 4: automatic test -->
+  <section id="viewWizard" class="panel center" hidden>
+    <p class="label" id="wzStep">Test 1 of 9</p>
+    <div class="wz-swatch" id="wzSwatch"></div>
+    <h1 id="wzQ">Did your strip turn RED?</h1>
+    <p class="sub">Look at the strip, not the screen. Give it a second.</p>
+    <div class="wz-row">
+      <button class="wz-yes" id="wzYes">Yes</button>
+      <button class="wz-no" id="wzNo">No change</button>
+    </div>
+    <button class="link" id="wzAgain">Send it again</button>
+    <button class="link" id="wzStop">Stop the test</button>
+  </section>
+
+  <!-- SCREEN 5: test finished -->
+  <section id="viewDone" class="panel center" hidden>
+    <div style="font-size:48px">✅</div>
+    <h1>Test finished</h1>
+    <p class="sub">Claude already has your answers. Go back to the chat.</p>
+    <button class="big" id="wzBack">Back to colours</button>
+  </section>
+
+  <!-- Technical stuff, hidden by default -->
+  <details class="tech" id="tech">
+    <summary>Technical details (you don’t need this)</summary>
+    <div class="field">
+      <label>Write channel (characteristic)</label>
+      <select id="charSelect" disabled><option>Connect first</option></select>
+    </div>
+    <label class="check"><input type="checkbox" id="preferNoResp" checked> Use “write without response” when possible</label>
+    <label class="check"><input type="checkbox" id="wByte" checked> Add 4th colour byte (WW = FF) — required by this strip</label>
+    <div class="field">
+      <label>Send raw bytes (hex)</label>
+      <div class="inline"><input type="text" id="hex" placeholder="69 96 05 02 FF 00 00"><button id="btnSend">Send</button></div>
+    </div>
+    <div class="field">
+      <label>Extra service UUIDs to look for (used on next connect)</label>
+      <input type="text" id="extraUuids" placeholder="e.g. 0xae00, 0000ff12-0000-1000-8000-00805f9b34fb">
+    </div>
+    <label>Log</label>
+    <pre id="log"></pre>
+  </details>
+</div>
+
+<script>
+(() => {
+  // ---------- Known protocol (8none1/bj_led) ----------
+  const CMD = {
+    on:  [0x69, 0x96, 0x02, 0x01, 0x01], // from bj_led integration code (README says 06 01 01)
+    off: [0x69, 0x96, 0x02, 0x01, 0x00],
+    color: (r, g, b, w) => w === undefined
+      ? [0x69, 0x96, 0x05, 0x02, r, g, b]
+      : [0x69, 0x96, 0x05, 0x02, r, g, b, w],
+  };
+  const COLORS = { red: [255, 0, 0], green: [0, 255, 0], blue: [0, 0, 255], white: [255, 255, 255] };
+  const CSS_COLORS = { red: '#ff3b3b', green: '#2fdc6b', blue: '#3b6bff', white: '#f4f4f4' };
+
+  // Services must be listed up-front or Chrome hides them.
+  const CANDIDATE_SERVICES = [
+    0xeea0, // BJ_LED real service (found via chrome://bluetooth-internals)
+    0xee00, 0xffe0, 0xfff0, 0xffd5, 0xffd0, 0xff00, 0xae00, 0xae30, 0xfee7,
+    0xffb0, 0xffa0, 0xff10, 0xfe00, 0xfa00, 0xa032, 0x1910, 0xfff1,
+    0x180a, 0x180f,
+    '00010203-0405-0607-0809-0a0b0c0d1910',
+  ];
+  const PREFERRED_CHARS = ['ee01', 'ffe1', 'fff3', 'ffd9', 'ffe9', 'fff2', 'fff1', 'ff01', 'ae01', 'ff02'];
+
+  const $ = id => document.getElementById(id);
+  const logEl = $('log'), charSelect = $('charSelect');
+  let device = null, server = null, writeChar = null, writables = [], lastColor = 'red';
+  let queue = Promise.resolve();
+
+  // ---------- Screens ----------
+  function show(view) {
+    for (const v of ['viewSetup', 'viewBusy', 'viewConnected', 'viewWizard', 'viewDone']) $(v).hidden = v !== view;
+  }
+  function chip(text, kind = '') { const c = $('chip'); c.textContent = text; c.className = 'chip ' + kind; }
+  function msg(id, html, kind) {
+    const el = $(id);
+    if (!html) { el.className = 'msg'; el.innerHTML = ''; return; }
+    el.className = `msg show ${kind}`; el.innerHTML = html;
+  }
+
+  // ---------- Log ----------
+  const ts = () => new Date().toTimeString().slice(0, 8);
+  function log(text, cls = '') {
+    const d = document.createElement('div');
+    if (cls) d.className = 'l-' + cls;
+    d.textContent = `[${ts()}] ${text}`;
+    logEl.appendChild(d); logEl.scrollTop = logEl.scrollHeight;
+    // Mirror to the local server (page-log.txt) so it can be read from the terminal.
+    if (location.hostname === 'localhost' || location.hostname === '127.0.0.1')
+      fetch('/log', { method: 'POST', body: d.textContent, keepalive: true }).catch(() => {});
+  }
+  const toHex = b => Array.from(b, x => x.toString(16).padStart(2, '0').toUpperCase()).join(' ');
+  const shortId = u => { const m = /^0000([0-9a-f]{4})-0000-1000-8000-00805f9b34fb$/i.exec(u); return m ? m[1].toLowerCase() : u.toLowerCase(); };
+
+  // ---------- Environment ----------
+  function envCheck() {
+    log(`Browser: ${navigator.userAgent}`, 'dim');
+    log(`Page: ${location.href}  secure=${window.isSecureContext}`, 'dim');
+    if (!window.isSecureContext) {
+      msg('setupMsg', 'This page must be opened from <code>http://localhost:8000/discovery.html</code>.', 'bad');
+      $('btnConnect').disabled = $('btnConnectAll').disabled = true; return;
+    }
+    if (!navigator.bluetooth) {
+      msg('setupMsg', 'This browser can’t use Bluetooth. Open this address in <b>Google Chrome</b>:<br><code>http://localhost:8000/discovery.html</code>', 'bad');
+      $('btnConnect').disabled = $('btnConnectAll').disabled = true; log('navigator.bluetooth missing', 'bad'); return;
+    }
+    navigator.bluetooth.getAvailability?.().then(ok => {
+      log(`Bluetooth adapter available: ${ok}`, ok ? 'ok' : 'bad');
+      if (!ok) msg('setupMsg', '<b>Bluetooth looks off.</b> Turn on Bluetooth on this computer. On a Mac, also check System Settings → Privacy &amp; Security → Bluetooth → Google Chrome is switched on.', 'bad');
+    });
+  }
+
+  // ---------- Connect ----------
+  function parseExtraUuids() {
+    return $('extraUuids').value.split(/[,\s]+/).filter(Boolean).flatMap(s => {
+      if (/^(0x)?[0-9a-f]{4}$/i.test(s)) return [parseInt(s.replace(/^0x/i, ''), 16)];
+      if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s)) return [s.toLowerCase()];
+      log(`Ignoring invalid UUID "${s}"`, 'warn'); return [];
+    });
+  }
+
+  async function connect(showAll) {
+    msg('setupMsg'); msg('busyMsg');
+    const optionalServices = [...CANDIDATE_SERVICES, ...parseExtraUuids()];
+    const options = showAll ? { acceptAllDevices: true, optionalServices }
+                            : { filters: [{ namePrefix: 'BJ_' }], optionalServices };
+    $('busyTitle').textContent = 'Waiting for you to pick the strip…';
+    $('busySub').innerHTML = showAll
+      ? 'Look for a name like <b>BJ_LED</b> (or an unnamed device that appears when the strip is plugged in), then click <b>Pair</b>.'
+      : 'Choose <b>BJ_LED</b> in the Chrome pop-up, then click <b>Pair</b>.';
+    show('viewBusy'); chip('Searching…', 'busy');
+
+    const hint = setTimeout(() => msg('busyMsg',
+      'Don’t see a pop-up? Make sure this page is open in <b>Google Chrome</b> itself (address <code>localhost:8000/discovery.html</code>), not inside another app.', 'warn'), 10000);
+
+    try {
+      if (device?.gatt?.connected) device.gatt.disconnect();
+      log(showAll ? 'requestDevice(acceptAllDevices)' : 'requestDevice(namePrefix "BJ_")');
+      device = await navigator.bluetooth.requestDevice(options);
+    } catch (e) {
+      clearTimeout(hint);
+      log(`requestDevice: ${e.name}: ${e.message}`, 'warn');
+      show('viewSetup'); chip('Not connected');
+      if (/cancel/i.test(e.message)) {
+        msg('setupMsg', showAll ? 'No device picked. Try again when you’re ready.'
+          : 'No strip picked. If <b>BJ_LED</b> wasn’t in the list, click <b>“Show all Bluetooth devices”</b> below. Also make sure the phone app is closed.', 'warn');
+      } else if (/adapter|bluetooth.*(off|not available)/i.test(e.message)) {
+        msg('setupMsg', '<b>Bluetooth is off</b> on this computer. Turn it on and try again.', 'bad');
+      } else {
+        msg('setupMsg', `Something went wrong: ${e.message}`, 'bad');
+      }
+      return;
+    }
+    clearTimeout(hint); msg('busyMsg');
+
+    log(`Selected: name="${device.name ?? '(none)'}" id=${device.id}`, 'ok');
+    device.addEventListener('gattserverdisconnected', onDisconnected);
+    $('busyTitle').textContent = `Connecting to ${device.name ?? 'the strip'}…`;
+    $('busySub').textContent = 'This takes a few seconds.';
+    chip('Connecting…', 'busy');
+
+    try {
+      server = await device.gatt.connect();
+      log('GATT connected', 'ok');
+      await discover();
+    } catch (e) {
+      log(`Connect failed: ${e.name}: ${e.message}`, 'bad');
+      show('viewSetup'); chip('Not connected');
+      msg('setupMsg', '<b>Couldn’t connect to the strip.</b> Unplug it, plug it back in, make sure the phone app is closed, and try again.', 'bad');
+    }
+  }
+
+  async function discover() {
+    writables = [];
+    let services = [];
+    try { services = await server.getPrimaryServices(); }
+    catch (e) { log(`getPrimaryServices: ${e.name}: ${e.message}`, 'bad'); }
+    log(`Services found: ${services.length}`);
+
+    for (const svc of services) {
+      log(`SERVICE ${shortId(svc.uuid)}  (${svc.uuid})`, 'ok');
+      let chars = [];
+      try { chars = await svc.getCharacteristics(); } catch (e) { log(`  getCharacteristics: ${e.message}`, 'bad'); continue; }
+      for (const ch of chars) {
+        const p = ch.properties;
+        const props = ['broadcast', 'read', 'writeWithoutResponse', 'write', 'notify', 'indicate',
+                       'authenticatedSignedWrites', 'reliableWrite', 'writableAuxiliaries'].filter(k => p[k]);
+        log(`  CHAR ${shortId(ch.uuid)}  [${props.join(', ')}]`);
+        if (p.read) {
+          try {
+            const v = new Uint8Array((await ch.readValue()).buffer);
+            log(`    read: ${toHex(v)}  "${Array.from(v, b => b >= 32 && b < 127 ? String.fromCharCode(b) : '.').join('')}"`, 'dim');
+          } catch (e) { log(`    read failed: ${e.message}`, 'dim'); }
+        }
+        if (p.notify || p.indicate) {
+          try {
+            ch.addEventListener('characteristicvaluechanged', ev =>
+              log(`← notify ${shortId(ch.uuid)}: ${toHex(new Uint8Array(ev.target.value.buffer))}`, 'rx'));
+            await ch.startNotifications();
+          } catch (e) { log(`    notify failed: ${e.message}`, 'dim'); }
+        }
+        if (p.write || p.writeWithoutResponse)
+          writables.push({ char: ch, label: `${shortId(ch.uuid)} in service ${shortId(svc.uuid)} [${props.join(', ')}]` });
+      }
+    }
+
+    const rank = w => { const i = PREFERRED_CHARS.indexOf(shortId(w.char.uuid)); return i < 0 ? 999 : i; };
+    writables.sort((a, b) => rank(a) - rank(b));
+    charSelect.innerHTML = '';
+    writables.forEach((w, i) => { const o = document.createElement('option'); o.value = i; o.textContent = w.label; charSelect.appendChild(o); });
+    charSelect.disabled = writables.length < 2;
+
+    if (!writables.length) {
+      writeChar = null;
+      log('No writable characteristic found', 'bad');
+      device.gatt.disconnect();
+      show('viewSetup'); chip('Not connected');
+      msg('setupMsg', '<b>Connected, but couldn’t find how to send colours.</b><br>Open <b>Technical details</b> at the bottom, copy the log, and paste it to Claude.', 'warn');
+      $('tech').open = true;
+      return;
+    }
+    writeChar = writables[0].char;
+    log(`Auto-selected write channel: ${writables[0].label}`, 'ok');
+
+    $('devName').textContent = device.name ?? 'your strip';
+    chip(`Connected`, 'on');
+    msg('askMsg'); $('fixBox').classList.remove('show');
+    show('viewConnected');
+  }
+
+  function onDisconnected() {
+    log('Device disconnected', 'warn');
+    writeChar = null;
+    if ($('viewSetup').hidden && $('viewBusy').hidden) {
+      show('viewSetup'); chip('Not connected');
+      msg('setupMsg', 'The strip disconnected. Click <b>Find my strip</b> to connect again.', 'warn');
+    }
+  }
+
+  // ---------- Writing (queued: BLE writes never overlap) ----------
+  function enqueue(task) { const p = queue.then(task, task); queue = p.catch(() => {}); return p; }
+  function send(bytes, label = '') {
+    if (!writeChar || !device?.gatt?.connected) { log('Not connected', 'bad'); return Promise.resolve(false); }
+    const ch = writeChar;
+    return enqueue(async () => {
+      const data = new Uint8Array(bytes), p = ch.properties;
+      const noResp = $('preferNoResp').checked && p.writeWithoutResponse && typeof ch.writeValueWithoutResponse === 'function';
+      try {
+        if (noResp) await ch.writeValueWithoutResponse(data);
+        else if (p.write && typeof ch.writeValueWithResponse === 'function') await ch.writeValueWithResponse(data);
+        else await ch.writeValue(data);
+        log(`→ ${label ? label + ': ' : ''}${toHex(data)} via ${shortId(ch.uuid)} (${noResp ? 'no response' : 'with response'})`, 'tx');
+        return true;
+      } catch (e) { log(`✗ write ${toHex(data)}: ${e.name}: ${e.message}`, 'bad'); return false; }
+    });
+  }
+  function sendColor(name) {
+    lastColor = name;
+    const [r, g, b] = COLORS[name];
+    document.documentElement.style.setProperty('--glow', CSS_COLORS[name]);
+    document.querySelectorAll('.sw').forEach(s => s.classList.toggle('sel', s.dataset.cmd === name));
+    return send(CMD.color(r, g, b, $('wByte').checked ? 0xff : undefined), name.toUpperCase());
+  }
+
+  // ---------- Wire up ----------
+  $('btnConnect').onclick = () => connect(false);
+  $('btnConnectAll').onclick = () => connect(true);
+  $('btnDisconnect').onclick = () => {
+    if (device?.gatt?.connected) device.gatt.disconnect();
+    show('viewSetup'); chip('Not connected'); msg('setupMsg');
+  };
+
+  document.querySelectorAll('[data-cmd]').forEach(b => b.onclick = () => {
+    const c = b.dataset.cmd;
+    if (c === 'on' || c === 'off') {
+      document.documentElement.style.setProperty('--glow', c === 'on' ? '#7c6cff' : '#222');
+      send(CMD[c], c.toUpperCase());
+    } else sendColor(c);
+  });
+
+  // ---------- Automatic test ----------
+  const ON2 = [0x69, 0x96, 0x02, 0x01, 0x01], ON6 = [0x69, 0x96, 0x06, 0x01, 0x01], OFF = [0x69, 0x96, 0x02, 0x01, 0x00];
+  const C4 = (r, g, b) => [0x69, 0x96, 0x05, 0x02, r, g, b, 0xff];
+  const ALL_TESTS = [
+    { ch: 'ee01', pre: [],          bytes: C4(255, 0, 0),   q: 'Is your strip bright RED?',             css: '#ff3b3b', d: 'red, WW=FF' },
+    { ch: 'ee01', pre: [],          bytes: [0x69, 0x96, 0x05, 0x02, 255, 0, 0, 0x30], q: 'Is it still red, but much DIMMER?', css: '#7a1d1d', d: 'red, WW=30 (is WW brightness?)' },
+    { ch: 'ee01', pre: [],          bytes: C4(50, 0, 0),    q: 'Is it still dim red?',                  css: '#5a1515', d: 'RGB 32 00 00, WW=FF (scaled RGB dimming)' },
+    { ch: 'ee01', pre: [],          bytes: OFF,             q: 'Did your strip turn OFF?',              css: '#111',    d: 'OFF 02 01 00' },
+    { ch: 'ee01', pre: [],          bytes: ON2,             q: 'Did your strip turn back ON?',          css: '#fff6d8', d: 'ON 02 01 01 alone' },
+    { ch: 'ee01', pre: [OFF],       bytes: ON6,             q: 'Did it go off and come back ON?',       css: '#fff6d8', d: 'OFF then ON 06 01 01' },
+    { ch: 'ee01', pre: [],          bytes: [0x69, 0x96, 0x03, 0x03, 0x00, 0x03], q: 'Is your strip cycling through colours?', css: 'linear-gradient(135deg,#ff4d4d,#ffd24d,#4dff88,#4dc3ff,#b36cff)', d: 'effect 03 03 00 03' },
+    { ch: 'ee01', pre: [],          bytes: [0x69, 0x96, 0x03, 0x03, 0x0c, 0x01], q: 'Is your strip FLASHING colours quickly?', css: 'linear-gradient(135deg,#ff4d4d,#4dc3ff)', d: 'effect 03 03 0C 01 (strobe, speed 01)' },
+  ];
+  let tests = [], wi = 0;
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const charById = id => writables.find(w => shortId(w.char.uuid) === id)?.char;
+
+  function sendVia(ch, bytes, label) {
+    return enqueue(async () => {
+      const data = new Uint8Array(bytes);
+      try {
+        if (ch.properties.writeWithoutResponse) await ch.writeValueWithoutResponse(data);
+        else await ch.writeValueWithResponse(data);
+        log(`→ ${label}: ${toHex(data)} via ${shortId(ch.uuid)}`, 'tx');
+      } catch (e) { log(`✗ ${label}: ${toHex(data)} via ${shortId(ch.uuid)}: ${e.name}: ${e.message}`, 'bad'); }
+      await wait(150);
+    });
+  }
+  async function runTest() {
+    const t = tests[wi];
+    $('wzStep').textContent = `Test ${wi + 1} of ${tests.length}`;
+    $('wzQ').textContent = t.q;
+    $('wzSwatch').style.background = t.css;
+    $('wzSwatch').style.boxShadow = t.css.startsWith('#') ? `0 0 50px ${t.css}` : 'none';
+    const ch = charById(t.ch);
+    for (const p of t.pre) await sendVia(ch, p, `TEST ${wi + 1} prep`);
+    await sendVia(ch, t.bytes, `TEST ${wi + 1}`);
+  }
+  function startWizard() {
+    tests = ALL_TESTS.filter(t => charById(t.ch));
+    wi = 0;
+    log(`=== AUTOMATIC TEST START (${tests.length} tests) ===`, 'warn');
+    show('viewWizard'); runTest();
+  }
+  function answer(yes) {
+    const t = tests[wi];
+    log(`TEST ${wi + 1} [${t.ch}: ${t.d}] "${t.q}" → ${yes ? 'YES' : 'NO'}`, 'user');
+    wi++;
+    if (wi >= tests.length) { log('=== AUTOMATIC TEST DONE ===', 'warn'); show('viewDone'); return; }
+    runTest();
+  }
+  $('btnWizard').onclick = startWizard;
+  $('btnWizard2').onclick = startWizard;
+  $('wzYes').onclick = () => answer(true);
+  $('wzNo').onclick = () => answer(false);
+  $('wzAgain').onclick = () => { log(`TEST ${wi + 1}: user pressed "send again"`); runTest(); };
+  $('wzStop').onclick = () => { log('Automatic test stopped by user', 'warn'); show('viewConnected'); };
+  $('wzBack').onclick = () => show('viewConnected');
+
+  $('btnYes').onclick = () => {
+    log(`USER: strip responded = YES (format ${$('wByte').checked ? 'B: 4 bytes' : 'A: 3 bytes'}, channel ${shortId(writeChar?.uuid ?? '-')})`, 'user');
+    $('fixBox').classList.remove('show');
+    msg('askMsg', '<b>Great!</b> Click <b>Copy report for Claude</b> below and paste it in the chat.', 'ok');
+  };
+  $('btnNo').onclick = () => {
+    log(`USER: strip responded = NO (format ${$('wByte').checked ? 'B' : 'A'}, channel ${shortId(writeChar?.uuid ?? '-')})`, 'user');
+    $('fixBox').classList.add('show');
+    msg('askMsg', 'Let’s try another way. Click a button below, then watch the strip. If nothing works, copy the report for Claude.', 'warn');
+  };
+  charSelect.onchange = () => { const w = writables[+charSelect.value]; if (w) { writeChar = w.char; log(`Write channel set to ${w.label}`); } };
+
+  const sendRaw = () => {
+    const clean = $('hex').value.replace(/0x/gi, '').replace(/[^0-9a-f]/gi, '');
+    if (!clean || clean.length % 2) { log('Invalid hex. Use pairs like 69 96 05 02 FF 00 00', 'bad'); return; }
+    send(clean.match(/../g).map(h => parseInt(h, 16)), 'RAW');
+  };
+  $('btnSend').onclick = sendRaw;
+  $('hex').addEventListener('keydown', e => { if (e.key === 'Enter') sendRaw(); });
+
+  $('btnCopy').onclick = async () => {
+    try { await navigator.clipboard.writeText(logEl.innerText); $('btnCopy').textContent = '✅  Copied! Paste it in the chat with Claude'; }
+    catch { $('tech').open = true; $('btnCopy').textContent = 'Couldn’t copy. Select the log below and copy it.'; }
+    setTimeout(() => $('btnCopy').innerHTML = '📋&nbsp; Copy report for Claude', 4000);
+  };
+
+  envCheck();
+})();
+</script>
+</body>
+</html>
