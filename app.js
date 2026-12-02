@@ -1,6 +1,6 @@
 'use strict';
 (() => {
-  const VERSION = 'v5';
+  const VERSION = 'v6';
   const $ = id => document.getElementById(id);
 
   // Show any error on screen (red bar at the top), so problems are visible on a phone too.
@@ -697,9 +697,14 @@
     log(`Screen sync started (${how}, ${syncTrack.label || 'screen'})`, 'ok');
     if (how === 'frame processor') runProcessor(); else runVideo();
     syncStepTimer = setInterval(() => step(), 66);            // keeps fades going when the screen is still
+    let statTick = 0, statSends = 0;
     syncStatsTimer = setInterval(() => {
       $('syncSub').textContent = `Live · ${sySends} colour update${sySends === 1 ? '' : 's'} per second`;
-      sySends = 0;
+      statSends += sySends; sySends = 0;
+      if (++statTick % 5 === 0) { // a short progress note in the log every 5 s
+        log(`sync: ${(statSends / 5).toFixed(1)} sends/s · now rgb(${(syLastOut || []).join(',')}) · ${document.hidden ? 'tab hidden' : 'tab visible'} · ${S.sync.mode}/${S.sync.region}`);
+        statSends = 0;
+      }
     }, 1000);
     renderSync();
   }
