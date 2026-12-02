@@ -1,6 +1,6 @@
 'use strict';
 (() => {
-  const VERSION = 'v4';
+  const VERSION = 'v5';
   const $ = id => document.getElementById(id);
 
   // Show any error on screen (red bar at the top), so problems are visible on a phone too.
@@ -188,6 +188,15 @@
     throw new Error('no writable characteristic found');
   }
 
+  // Errors from some browsers are plain strings or objects, not Error objects.
+  function describeErr(e) {
+    if (e == null) return String(e);
+    if (typeof e !== 'object') return `${typeof e}: ${e}`;
+    const parts = [e.name, e.message, e.code].filter(v => v !== undefined && v !== '');
+    if (parts.length) return parts.join(': ');
+    try { return JSON.stringify(e) || Object.prototype.toString.call(e); } catch { return Object.prototype.toString.call(e); }
+  }
+  const isCancel = e => /cancel|abort|chooser/i.test(describeErr(e));
   const hooked = new WeakSet(); // (don't add properties to the device object: some browsers freeze it)
   function hookDevice(d) {
     if (hooked.has(d)) return;
@@ -204,14 +213,30 @@
     userDisconnect = false;
     clearTimeout(reconnectTimer); reconnectTimer = null;
     setConn('picking');
-    try {
-      device = await navigator.bluetooth.requestDevice({ filters: [{ namePrefix: 'BJ_' }], optionalServices: SERVICES });
-    } catch (e) {
-      log(`Picker closed: ${e.name}: ${e.message}`, 'warn');
-      if (!/cancel/i.test(e.message)) showError(`Couldn’t open the device list: ${e.name}: ${e.message}`);
+    // Try the normal request first; if the browser rejects it (not a user cancel), try simpler forms.
+    const tries = [
+      ['name prefix', { filters: [{ namePrefix: 'BJ_' }], optionalServices: SERVICES }],
+      ['exact name', { filters: [{ name: 'BJ_LED' }], optionalServices: SERVICES }],
+      ['all devices', { acceptAllDevices: true, optionalServices: SERVICES }],
+    ];
+    let picked = null, lastErr = null;
+    for (const [label, opts] of tries) {
+      try {
+        picked = await navigator.bluetooth.requestDevice(opts);
+        log(`Picker (${label}) → ${picked.name || 'device'}`);
+        break;
+      } catch (e) {
+        lastErr = e;
+        log(`Picker (${label}) failed: ${describeErr(e)}`, 'warn');
+        if (isCancel(e)) break; // the user closed the list: don't pop it up again
+      }
+    }
+    if (!picked) {
+      if (lastErr && !isCancel(lastErr)) showError(`Couldn’t open the device list: ${describeErr(lastErr)}`);
       setConn(device && !userDisconnect && attempts ? 'reconnecting' : 'off');
       return;
     }
+    device = picked;
     attempts = 0;
     hookDevice(device);
     await connectNow();
